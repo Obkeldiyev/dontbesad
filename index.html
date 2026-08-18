@@ -1,0 +1,1501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Emergency Happiness Protocol</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+  --bg: #0a0a12;
+  --card: rgba(255,255,255,0.04);
+  --card-border: rgba(255,255,255,0.08);
+  --accent: #ff6b9d;
+  --accent2: #a855f7;
+  --accent3: #f472b6;
+  --text: #e5e5e5;
+  --text-muted: #6b6b80;
+  --glow: rgba(255,107,157,0.25);
+  --glow2: rgba(168,85,247,0.2);
+}
+
+html, body {
+  width: 100%; height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Inter', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+#app {
+  position: relative;
+  width: 100%; height: 100dvh;
+  overflow: hidden;
+}
+
+/* Progress Bar */
+#progress-bar {
+  position: fixed; top: 0; left: 0;
+  height: 3px; width: 0%;
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+  z-index: 1000;
+  transition: width 0.8s cubic-bezier(0.25,1,0.5,1);
+  box-shadow: 0 0 12px var(--glow);
+}
+
+/* Particle Canvas */
+#particles {
+  position: fixed; inset: 0;
+  z-index: 0; pointer-events: none;
+}
+
+/* Cursor Glow */
+#cursor-glow {
+  position: fixed;
+  width: 300px; height: 300px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,107,157,0.06) 0%, transparent 70%);
+  pointer-events: none;
+  z-index: 1;
+  transform: translate(-50%, -50%);
+  transition: opacity 0.3s;
+  display: none;
+}
+
+/* Achievement Toasts */
+#achievements {
+  position: fixed; top: 20px; right: 20px;
+  z-index: 999; display: flex;
+  flex-direction: column; gap: 10px;
+  pointer-events: none;
+}
+.achievement-toast {
+  background: rgba(20,20,35,0.9);
+  border: 1px solid rgba(255,107,157,0.3);
+  backdrop-filter: blur(20px);
+  border-radius: 12px;
+  padding: 12px 18px;
+  display: flex; align-items: center; gap: 10px;
+  font-size: 13px; font-weight: 500;
+  animation: toastIn 0.5s cubic-bezier(0.16,1,0.3,1) forwards,
+             toastOut 0.4s ease 3s forwards;
+  box-shadow: 0 0 20px rgba(255,107,157,0.1);
+  max-width: 280px;
+}
+.achievement-toast .trophy { font-size: 20px; }
+@keyframes toastIn {
+  from { opacity: 0; transform: translateX(40px) scale(0.95); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+@keyframes toastOut {
+  to { opacity: 0; transform: translateX(40px) scale(0.95); }
+}
+
+/* Screens */
+.screen {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  padding: 24px;
+  opacity: 0; pointer-events: none;
+  transform: translateY(16px);
+  transition: opacity 0.7s cubic-bezier(0.25,1,0.5,1),
+              transform 0.7s cubic-bezier(0.25,1,0.5,1);
+  overflow-y: auto;
+  z-index: 10;
+}
+.screen.active {
+  opacity: 1; pointer-events: auto;
+  transform: translateY(0);
+}
+.screen.exit {
+  opacity: 0; transform: translateY(-16px);
+}
+
+/* Scrollable inner */
+.screen-inner {
+  width: 100%; max-width: 500px;
+  display: flex; flex-direction: column;
+  align-items: center; gap: 20px;
+  padding: 20px 0;
+}
+
+/* Terminal Text */
+.terminal {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  line-height: 2;
+  color: var(--accent);
+  text-align: left;
+  width: 100%; max-width: 400px;
+}
+.terminal .line { opacity: 0; }
+.terminal .line.visible { opacity: 1; }
+.terminal .line .cursor {
+  display: inline-block;
+  width: 8px; height: 16px;
+  background: var(--accent);
+  margin-left: 2px;
+  vertical-align: middle;
+  animation: blink 1s step-end infinite;
+}
+@keyframes blink { 50% { opacity: 0; } }
+
+/* Emergency Screen */
+.emergency-badge {
+  display: inline-flex; align-items: center; gap: 8px;
+  background: rgba(255,60,60,0.1);
+  border: 1px solid rgba(255,60,60,0.3);
+  border-radius: 100px;
+  padding: 8px 20px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px; font-weight: 700;
+  color: #ff6b6b;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  animation: pulse-border 2s ease-in-out infinite;
+}
+@keyframes pulse-border {
+  0%, 100% { border-color: rgba(255,60,60,0.3); box-shadow: 0 0 0 0 rgba(255,60,60,0); }
+  50% { border-color: rgba(255,60,60,0.6); box-shadow: 0 0 20px rgba(255,60,60,0.15); }
+}
+
+.stat-grid {
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 12px; width: 100%;
+}
+.stat-card {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: 14px;
+  padding: 16px;
+  text-align: center;
+}
+.stat-card .label {
+  font-size: 11px; color: var(--text-muted);
+  text-transform: uppercase; letter-spacing: 0.08em;
+  margin-bottom: 6px;
+}
+.stat-card .value {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 18px; font-weight: 700;
+}
+.stat-card .value.danger { color: #ff6b6b; }
+.stat-card .value.accent { color: var(--accent); }
+
+/* Buttons */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  gap: 8px;
+  padding: 14px 32px;
+  border: none; border-radius: 14px;
+  font-family: 'Inter', sans-serif;
+  font-size: 14px; font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.25,1,0.5,1);
+  text-decoration: none;
+  position: relative; overflow: hidden;
+}
+.btn-primary {
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  color: #fff;
+  box-shadow: 0 4px 24px var(--glow), 0 0 0 1px rgba(255,107,157,0.2);
+}
+.btn-primary:hover { transform: translateY(-2px) scale(1.02); box-shadow: 0 8px 32px var(--glow); }
+.btn-primary:active { transform: translateY(0) scale(0.98); }
+
+.btn-ghost {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  color: var(--text);
+  backdrop-filter: blur(10px);
+}
+.btn-ghost:hover { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.15); }
+
+.btn-small {
+  padding: 10px 20px; font-size: 13px; border-radius: 10px;
+}
+.btn-full { width: 100%; }
+
+/* Mood Options */
+.mood-grid {
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 10px; width: 100%;
+}
+.mood-btn {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: 16px;
+  padding: 20px 12px;
+  display: flex; flex-direction: column;
+  align-items: center; gap: 8px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  font-family: 'Inter', sans-serif;
+  color: var(--text);
+}
+.mood-btn:hover {
+  background: rgba(255,107,157,0.08);
+  border-color: rgba(255,107,157,0.3);
+  transform: translateY(-2px);
+}
+.mood-btn:active { transform: scale(0.96); }
+.mood-btn .emoji { font-size: 32px; }
+.mood-btn .label { font-size: 12px; font-weight: 500; color: var(--text-muted); }
+
+/* Mission Card */
+.mission-card {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: 20px;
+  padding: 32px 24px;
+  width: 100%;
+  text-align: center;
+  backdrop-filter: blur(20px);
+}
+.mission-number {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px; color: var(--accent);
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  margin-bottom: 16px;
+}
+.mission-text {
+  font-size: 18px; font-weight: 500;
+  line-height: 1.5;
+  margin-bottom: 24px;
+}
+
+/* Prescription */
+.prescription {
+  background: rgba(255,107,157,0.05);
+  border: 1px solid rgba(255,107,157,0.15);
+  border-radius: 16px;
+  padding: 24px;
+  width: 100%;
+  text-align: left;
+}
+.rx-item {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 0;
+  font-size: 15px;
+}
+.rx-item .rx-amount {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 700; color: var(--accent);
+  min-width: 60px;
+}
+.rx-side {
+  margin-top: 16px; padding-top: 16px;
+  border-top: 1px solid rgba(255,107,157,0.1);
+  font-size: 13px; color: var(--text-muted);
+  font-style: italic;
+}
+
+/* Roulette */
+.roulette-card {
+  background: linear-gradient(135deg, rgba(255,107,157,0.08), rgba(168,85,247,0.08));
+  border: 1px solid rgba(255,107,157,0.2);
+  border-radius: 24px;
+  padding: 36px 28px;
+  width: 100%;
+  text-align: center;
+  min-height: 220px;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  transition: all 0.5s ease;
+  position: relative; overflow: hidden;
+}
+.roulette-card.spinning {
+  animation: cardSpin 0.6s cubic-bezier(0.25,1,0.5,1);
+}
+@keyframes cardSpin {
+  0% { transform: scale(1) rotateY(0); }
+  50% { transform: scale(0.9) rotateY(90deg); opacity: 0.5; }
+  100% { transform: scale(1) rotateY(0); opacity: 1; }
+}
+.roulette-tag {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px; color: var(--accent2);
+  letter-spacing: 0.15em; text-transform: uppercase;
+  margin-bottom: 12px;
+}
+.roulette-memory {
+  font-size: 16px; line-height: 1.7;
+  font-weight: 400;
+}
+.roulette-memory strong {
+  color: var(--accent); font-weight: 600;
+}
+.spin-count {
+  font-size: 11px; color: var(--text-muted);
+  font-family: 'JetBrains Mono', monospace;
+  margin-top: 8px;
+}
+
+/* Reasons */
+.reason-item {
+  width: 100%;
+  text-align: left;
+  padding: 20px 0;
+  border-bottom: 1px solid var(--card-border);
+}
+.reason-item:last-child { border-bottom: none; }
+.reason-num {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px; color: var(--accent);
+  letter-spacing: 0.1em;
+  margin-bottom: 6px;
+}
+.reason-title {
+  font-size: 14px; font-weight: 600;
+  margin-bottom: 8px;
+  color: var(--accent3);
+}
+.reason-text {
+  font-size: 14px; line-height: 1.7;
+  color: rgba(255,255,255,0.7);
+}
+
+/* Weather */
+.weather-card {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: 20px;
+  padding: 28px;
+  width: 100%;
+  backdrop-filter: blur(20px);
+}
+.weather-row {
+  display: flex; justify-content: space-between;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(255,255,255,0.04);
+}
+.weather-row:last-child { border-bottom: none; }
+.weather-label { font-size: 13px; color: var(--text-muted); }
+.weather-value {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px; font-weight: 500;
+}
+.weather-tomorrow {
+  margin-top: 20px; padding-top: 20px;
+  border-top: 1px solid var(--card-border);
+  text-align: center;
+}
+.weather-tomorrow .big { font-size: 32px; margin-bottom: 8px; }
+.weather-tomorrow .word {
+  font-size: 20px; font-weight: 700;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  margin-bottom: 8px;
+}
+.weather-tomorrow .note {
+  font-size: 13px; color: var(--text-muted);
+  font-style: italic;
+}
+
+/* Secret Button */
+.secret-trigger {
+  color: rgba(255,255,255,0.06);
+  font-size: 11px;
+  cursor: pointer;
+  transition: color 0.5s;
+  margin-top: 30px;
+  font-family: 'JetBrains Mono', monospace;
+  user-select: none;
+  letter-spacing: 0.2em;
+}
+.secret-trigger:hover { color: rgba(255,255,255,0.2); }
+
+/* Secret Screen */
+#screen-secret {
+  background: var(--bg);
+  z-index: 100;
+}
+.secret-text {
+  font-size: 16px; line-height: 2;
+  text-align: center;
+  max-width: 380px;
+  color: rgba(255,255,255,0.8);
+}
+.secret-text .highlight {
+  color: var(--accent);
+  font-weight: 600;
+}
+.secret-heart {
+  font-size: 48px;
+  animation: heartBeat 1.5s ease-in-out infinite;
+}
+@keyframes heartBeat {
+  0%, 100% { transform: scale(1); }
+  15% { transform: scale(1.15); }
+  30% { transform: scale(1); }
+  45% { transform: scale(1.1); }
+}
+
+/* Choice Screen */
+.choice-grid {
+  display: flex; flex-direction: column;
+  gap: 12px; width: 100%;
+}
+.choice-btn {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: 16px;
+  padding: 20px;
+  display: flex; align-items: center; gap: 16px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  font-family: 'Inter', sans-serif;
+  color: var(--text);
+  text-align: left;
+}
+.choice-btn:hover {
+  background: rgba(255,107,157,0.06);
+  border-color: rgba(255,107,157,0.2);
+  transform: translateX(4px);
+}
+.choice-btn .choice-emoji { font-size: 28px; }
+.choice-btn .choice-label { font-size: 15px; font-weight: 600; }
+.choice-btn .choice-desc { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+
+/* Response */
+.response-card {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: 24px;
+  padding: 40px 28px;
+  width: 100%;
+  text-align: center;
+  backdrop-filter: blur(20px);
+}
+.response-text {
+  font-size: 16px; line-height: 1.8;
+  color: rgba(255,255,255,0.8);
+}
+
+/* Final Screen */
+#screen-final {
+  z-index: 50;
+}
+.final-message {
+  font-size: 15px; line-height: 2;
+  text-align: center;
+  max-width: 420px;
+  color: rgba(255,255,255,0.75);
+}
+.final-message em {
+  color: var(--accent);
+  font-style: normal;
+  font-weight: 600;
+}
+.final-name {
+  font-size: 28px; font-weight: 700;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  margin-bottom: 4px;
+}
+.final-cta {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px; color: var(--accent);
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  animation: pulse 2s ease-in-out infinite;
+}
+@keyframes pulse {
+  0%, 100% { opacity: 0.6; }
+  50% { opacity: 1; }
+}
+
+/* Confetti Canvas */
+#confetti {
+  position: fixed; inset: 0;
+  z-index: 9999; pointer-events: none;
+}
+
+/* Input */
+.text-input {
+  background: rgba(255,255,255,0.05);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 12px;
+  padding: 12px 18px;
+  font-family: 'Inter', sans-serif;
+  font-size: 15px;
+  color: var(--text);
+  outline: none;
+  width: 100%;
+  transition: border-color 0.3s;
+}
+.text-input:focus { border-color: var(--accent); }
+.text-input::placeholder { color: var(--text-muted); }
+
+/* Section Title */
+.section-title {
+  font-size: 13px; font-weight: 600;
+  color: var(--text-muted);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-align: center;
+}
+
+/* Subtext */
+.subtext {
+  font-size: 14px; color: var(--text-muted);
+  text-align: center;
+  line-height: 1.6;
+}
+
+/* Divider */
+.divider {
+  width: 40px; height: 2px;
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+  border-radius: 2px;
+}
+
+/* Scrollbar */
+.screen::-webkit-scrollbar { width: 4px; }
+.screen::-webkit-scrollbar-track { background: transparent; }
+.screen::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 4px; }
+
+/* Desktop cursor glow */
+@media (hover: hover) {
+  #cursor-glow { display: block; }
+}
+
+/* Mobile adjustments */
+@media (max-width: 480px) {
+  .screen { padding: 20px 16px; }
+  .mood-grid { gap: 8px; }
+  .mood-btn { padding: 16px 8px; }
+  .mood-btn .emoji { font-size: 26px; }
+  .mission-text { font-size: 16px; }
+  .stat-grid { gap: 8px; }
+  .stat-card { padding: 12px; }
+  .stat-card .value { font-size: 15px; }
+  .roulette-card { padding: 28px 20px; min-height: 180px; }
+  .achievement-toast { max-width: 220px; font-size: 12px; padding: 10px 14px; }
+  #achievements { top: 12px; right: 12px; }
+}
+</style>
+</head>
+<body>
+
+<div id="app">
+  <!-- Progress Bar -->
+  <div id="progress-bar"></div>
+
+  <!-- Particles -->
+  <canvas id="particles"></canvas>
+
+  <!-- Cursor Glow -->
+  <div id="cursor-glow"></div>
+
+  <!-- Achievement Toasts -->
+  <div id="achievements"></div>
+
+  <!-- Confetti Canvas -->
+  <canvas id="confetti"></canvas>
+
+  <!-- ========== SCREEN: INIT ========== -->
+  <div id="screen-init" class="screen active">
+    <div class="terminal">
+      <div class="line" data-delay="0">SYSTEM INITIALIZING...</div>
+      <div class="line" data-delay="600">Scanning birthday status...</div>
+      <div class="line" data-delay="1200">Checking happiness levels...</div>
+      <div class="line" data-delay="1800">Analyzing current environment...</div>
+      <div class="line" data-delay="2600" data-danger>true</div>
+    </div>
+  </div>
+
+  <!-- ========== SCREEN: EMERGENCY ========== -->
+  <div id="screen-emergency" class="screen">
+    <div class="screen-inner">
+      <div class="emergency-badge">🚨 Birthday Emergency Detected</div>
+      <div style="height: 24px;"></div>
+      <div class="stat-grid">
+        <div class="stat-card">
+          <div class="label">Subject</div>
+          <div class="value accent">Guzalya</div>
+        </div>
+        <div class="stat-card">
+          <div class="label">Birthday</div>
+          <div class="value">Aug 18</div>
+        </div>
+        <div class="stat-card">
+          <div class="label">Happiness</div>
+          <div class="value danger" id="happiness-num">23%</div>
+        </div>
+        <div class="stat-card">
+          <div class="label">Status</div>
+          <div class="value danger">CRITICAL</div>
+        </div>
+      </div>
+      <div style="height: 12px;"></div>
+      <p class="subtext">Something has gone terribly wrong.</p>
+      <div style="height: 8px;"></div>
+      <button class="btn btn-primary btn-full" onclick="goTo('activated')">
+        ACTIVATE EMERGENCY PROTOCOL
+      </button>
+    </div>
+  </div>
+
+  <!-- ========== SCREEN: ACTIVATED ========== -->
+  <div id="screen-activated" class="screen">
+    <div class="screen-inner" style="justify-content: center; min-height: 60dvh;">
+      <div class="divider"></div>
+      <p style="font-size: 20px; font-weight: 500; text-align: center; line-height: 1.6;">
+        Okay.<br>Apparently we're fixing your birthday now.
+      </p>
+      <div class="divider"></div>
+    </div>
+  </div>
+
+  <!-- ========== SCREEN: MOOD ========== -->
+  <div id="screen-mood" class="screen">
+    <div class="screen-inner">
+      <div class="section-title">🧠 Current Condition Analysis</div>
+      <p class="subtext">What is your current state?</p>
+      <div class="mood-grid">
+        <div class="mood-btn" onclick="selectMood('sad')">
+          <span class="emoji">😭</span>
+          <span class="label">I am sad</span>
+        </div>
+        <div class="mood-btn" onclick="selectMood('meh')">
+          <span class="emoji">😐</span>
+          <span class="label">Just existing</span>
+        </div>
+        <div class="mood-btn" onclick="selectMood('bored')">
+          <span class="emoji">🥱</span>
+          <span class="label">I'm bored</span>
+        </div>
+        <div class="mood-btn" onclick="selectMood('annoyed')">
+          <span class="emoji">😤</span>
+          <span class="label">Everything is annoying</span>
+        </div>
+        <div class="mood-btn" onclick="selectMood('lost')">
+          <span class="emoji">🫠</span>
+          <span class="label">No idea anymore</span>
+        </div>
+        <div class="mood-btn" onclick="selectMood('okay')">
+          <span class="emoji">🥰</span>
+          <span class="label">Actually I'm okay</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== SCREEN: DIAGNOSIS ========== -->
+  <div id="screen-diagnosis" class="screen">
+    <div class="screen-inner">
+      <div class="section-title">📋 Diagnosis Complete</div>
+      <div class="prescription">
+        <div class="rx-item">
+          <span class="rx-amount">1×</span>
+          <span>distraction</span>
+        </div>
+        <div class="rx-item">
+          <span class="rx-amount">2×</span>
+          <span>stupid jokes</span>
+        </div>
+        <div class="rx-item">
+          <span class="rx-amount">∞×</span>
+          <span>someone who cares about you</span>
+        </div>
+        <div class="rx-side">Side effects may include: smiling, forgetting why you were sad, and feeling slightly annoyed at how cheesy this is.</div>
+      </div>
+      <button class="btn btn-primary btn-full" onclick="startMissions()">
+        ACCEPT TREATMENT
+      </button>
+    </div>
+  </div>
+
+  <!-- ========== SCREEN: MISSIONS ========== -->
+  <div id="screen-missions" class="screen">
+    <div class="screen-inner" id="mission-container">
+      <!-- Missions loaded dynamically -->
+    </div>
+  </div>
+
+  <!-- ========== SCREEN: ROULETTE ========== -->
+  <div id="screen-roulette" class="screen">
+    <div class="screen-inner">
+      <div class="section-title">🎰 Memory Roulette</div>
+      <p class="subtext">Let's see what the database remembers...</p>
+      <div class="roulette-card" id="roulette-card">
+        <div class="roulette-tag">Tap the button below</div>
+        <p style="color: var(--text-muted); font-size: 14px;">Your memories are waiting.</p>
+      </div>
+      <div class="spin-count" id="spin-count"></div>
+      <button class="btn btn-primary" onclick="spinRoulette()" id="spin-btn">
+        SPIN
+      </button>
+      <button class="btn btn-ghost btn-small" onclick="goTo('reasons')" id="skip-roulette" style="display:none;">
+        Continue →
+      </button>
+    </div>
+  </div>
+
+  <!-- ========== SCREEN: REASONS ========== -->
+  <div id="screen-reasons" class="screen">
+    <div class="screen-inner">
+      <div class="section-title">✨ Why You?</div>
+      <p class="subtext">In case you forgot.</p>
+      <div id="reasons-container">
+        <!-- Loaded dynamically -->
+      </div>
+      <button class="btn btn-ghost btn-small" onclick="loadMoreReasons()" id="more-reasons-btn">
+        There are more...
+      </button>
+      <button class="btn btn-primary btn-small" onclick="goTo('weather')" id="done-reasons-btn" style="display:none;">
+        Continue →
+      </button>
+    </div>
+  </div>
+
+  <!-- ========== SCREEN: WEATHER ========== -->
+  <div id="screen-weather" class="screen">
+    <div class="screen-inner">
+      <div class="section-title">🌤 Guzalya Weather</div>
+      <div class="weather-card">
+        <div style="text-align:center; margin-bottom: 16px;">
+          <span style="font-size: 36px;">🌧</span>
+          <p style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--text-muted); margin-top: 8px;">
+            Slightly sad with 87% chance of overthinking
+          </p>
+        </div>
+        <div class="weather-row">
+          <span class="weather-label">Sadness</span>
+          <span class="weather-value" style="color: #ff6b6b;">30%</span>
+        </div>
+        <div class="weather-row">
+          <span class="weather-label">Laughter</span>
+          <span class="weather-value" style="color: var(--accent);">45%</span>
+        </div>
+        <div class="weather-row">
+          <span class="weather-label">Random nonsense</span>
+          <span class="weather-value" style="color: var(--accent2);">90%</span>
+        </div>
+        <div class="weather-row">
+          <span class="weather-label">Someone bothering you</span>
+          <span class="weather-value" style="color: var(--accent);">100%</span>
+        </div>
+        <div class="weather-tomorrow">
+          <div class="big">☀️</div>
+          <div class="word">Better</div>
+          <div class="note">"Because today doesn't define your whole birthday."</div>
+        </div>
+      </div>
+      <button class="btn btn-primary" onclick="goTo('choice')">
+        Continue →
+      </button>
+      <!-- SECRET BUTTON - barely visible -->
+      <div class="secret-trigger" onclick="goTo('secret')">??? </div>
+    </div>
+  </div>
+
+  <!-- ========== SCREEN: SECRET ========== -->
+  <div id="screen-secret" class="screen">
+    <div class="screen-inner" style="justify-content: center; min-height: 70dvh;">
+      <div class="secret-text" id="secret-text">
+        <!-- Loaded dynamically line by line -->
+      </div>
+      <div style="height: 24px;"></div>
+      <div class="secret-heart">❤️</div>
+      <div style="height: 32px;"></div>
+      <button class="btn btn-ghost btn-small" onclick="goTo('choice')">
+        Continue →
+      </button>
+    </div>
+  </div>
+
+  <!-- ========== SCREEN: CHOICE ========== -->
+  <div id="screen-choice" class="screen">
+    <div class="screen-inner">
+      <div class="section-title">What do you need right now?</div>
+      <div class="choice-grid">
+        <div class="choice-btn" onclick="showResponse('comfort')">
+          <span class="choice-emoji">🧸</span>
+          <div>
+            <div class="choice-label">Comfort me</div>
+            <div class="choice-desc">I need something warm</div>
+          </div>
+        </div>
+        <div class="choice-btn" onclick="showResponse('distract')">
+          <span class="choice-emoji">😂</span>
+          <div>
+            <div class="choice-label">Distract me</div>
+            <div class="choice-desc">Make me forget everything</div>
+          </div>
+        </div>
+        <div class="choice-btn" onclick="showResponse('company')">
+          <span class="choice-emoji">📞</span>
+          <div>
+            <div class="choice-label">I want company</div>
+            <div class="choice-desc">I need a real person</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== SCREEN: RESPONSE ========== -->
+  <div id="screen-response" class="screen">
+    <div class="screen-inner" id="response-container">
+      <!-- Loaded dynamically -->
+    </div>
+  </div>
+
+  <!-- ========== SCREEN: FINAL ========== -->
+  <div id="screen-final" class="screen">
+    <div class="screen-inner" style="justify-content: center; min-height: 75dvh;">
+      <p class="final-name">Happy Birthday, Guzalya.</p>
+      <div class="final-message" id="final-message">
+        <!-- Loaded dynamically -->
+      </div>
+      <div style="height: 32px;"></div>
+      <div class="final-cta" onclick="goTo('look')" style="cursor:pointer;">
+        ❤️ One last thing
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== SCREEN: LOOK ========== -->
+  <div id="screen-look" class="screen">
+    <div class="screen-inner" style="justify-content: center; min-height: 60dvh;">
+      <p style="font-size: 24px; font-weight: 600;">Look at your phone.</p>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// =============================================
+// ✏️ CUSTOMIZE — EDIT THESE ARRAYS WITH YOUR REAL MEMORIES & COMPLIMENTS
+// =============================================
+
+const memories = [
+  { tag: "MEMORY #03", text: "Remember when we <strong>laughed so hard we couldn't breathe</strong>? I think my ribs still hurt from that." },
+  { tag: "RANDOM FACT", text: "One thing I genuinely like about you: <strong>the way you get excited about small things</strong> like it's the first time you've ever seen them." },
+  { tag: "YOU PROBABLY FORGOT THIS", text: "But I didn't. <strong>That one moment when you said that thing</strong> — yeah, that's still in my head." },
+  { tag: "MEMORY #07", text: "Your taste in music is actually <strong>impeccable</strong> and I'll fight anyone who disagrees." },
+  { tag: "OBSERVATION", text: "That face you make when you're <strong>trying not to laugh</strong>? Devastating. Absolutely devastating." },
+  { tag: "THING I NOTICED", text: "You once said something I think about <strong>at least once a week</strong>. You probably don't even remember saying it." },
+  { tag: "MEMORY #12", text: "The way you care about people <strong>even when you pretend you don't</strong>? That's rare. Don't let anyone tell you otherwise." },
+  { tag: "HONEST MOMENT", text: "I remember when you did <strong>that thing</strong>. You probably didn't notice, but <strong>that meant something to me</strong>." },
+  { tag: "SCIENTIFIC FACT", text: "Your existence has this weird side effect of <strong>making rooms feel less empty</strong>. Scientists are baffled." },
+  { tag: "MEMORY #15", text: "That time you <strong>did that completely unhinged thing</strong> — honestly, legendary behavior." },
+  { tag: "CONFESSION", text: "You have no idea how many times I <strong>started typing something to you, then deleted it</strong> because it sounded too sincere." },
+  { tag: "THING ABOUT YOU", text: "The way you remember <strong>tiny details about people</strong>? That's not normal. That's special." },
+  { tag: "MEMORY #09", text: "You once did something and <strong>I was the only one who noticed</strong>. I noticed." },
+  { tag: "DIAGNOSIS", text: "If I had to describe you in one sentence: <strong>too much personality for one person</strong>, and the world is better for it." },
+  { tag: "MEMORY #01", text: "The very first time we talked, I remember thinking: <strong>this one is different</strong>. I was right." }
+];
+
+const reasons = [
+  { title: "Your personality", text: "You somehow manage to be the loudest and quietest person in the room at the same time. It's a superpower and I'm here for it." },
+  { title: "Your laugh", text: "It's like a surprise every single time. I never know what sound is about to come out and that makes everything funnier." },
+  { title: "Your weirdness", text: "Honestly, this should probably be considered a medical condition. A beautiful, hilarious medical condition." },
+  { title: "Your existence", text: "You have no idea how many moments became better simply because you were there. That's not exaggeration. That's just math." },
+  { title: "Your resilience", text: "You handle things with a strength you don't even realize you have. I see it even when you don't." },
+  { title: "Your randomness", text: "Nobody can predict what you're going to say next. Not even you. And somehow it always works." },
+  { title: "Your honesty", text: "You say things other people are too scared to say. Sometimes it's chaotic, but it's always real." },
+  { title: "Your eyes when you smile", text: "That specific thing your eyes do when you're genuinely happy? I could write a whole essay about it." }
+];
+
+const missions = [
+  { num: "001", text: "Find something pink around you right now.", btn: "DONE ✓", alt: null },
+  { num: "002", text: "Make the stupidest face you possibly can.", btn: "I DID IT 😭", alt: null },
+  { num: "003", text: "Take a picture of your current face.", btn: "I'M NOT DOING THAT", alt: {
+    text: "Mission failure.\n\nFortunately, I'm lowering the requirements because you're cute.",
+    btn: "OK FINE 😤"
+  }},
+  { num: "004", text: "Type one random word. Anything.", btn: "SUBMIT", input: true }
+];
+
+const secretLines = [
+  "You found the secret.",
+  "",
+  "I actually didn't make this because I thought you needed another birthday website.",
+  "",
+  "I made it because I wanted you to have <span class='highlight'>something to open when the night wasn't going the way you wanted</span>.",
+  "",
+  "You don't have to be happy right now.",
+  "",
+  "You don't have to pretend.",
+  "",
+  "Just know that <span class='highlight'>someone thought about you enough to make all of this</span>.",
+  "",
+  "Happy birthday, Guzalya."
+];
+
+const finalLines = [
+  "Hey, Guzalya.",
+  "",
+  "I know tonight isn't exactly the birthday you deserved.",
+  "",
+  "I can't control everything happening around you, and I can't magically make the evening perfect.",
+  "",
+  "But I wanted to make one little place where, for a few minutes, the whole thing could be <em>about you</em>.",
+  "",
+  "No pretending.",
+  "No pressure to be happy.",
+  "Just you.",
+  "",
+  "And hopefully, somewhere between all the stupid missions, memories, and nonsense on this website, I managed to steal at least <em>one smile</em> from you.",
+  "",
+  "And remember:",
+  "",
+  "<em>Your birthday isn't ruined just because one evening wasn't perfect.</em>",
+  "",
+  "There's still plenty of life left to make better memories."
+];
+
+// =============================================
+// STATE
+// =============================================
+let currentScreen = 'init';
+let spinCount = 0;
+let reasonsShown = 2;
+let unlockedAchievements = new Set();
+let progress = 0;
+const progressMap = {
+  init: 5, emergency: 12, activated: 18, mood: 25,
+  diagnosis: 32, missions: 50, roulette: 65,
+  reasons: 75, weather: 82, choice: 90,
+  response: 95, final: 100, secret: 88, look: 100
+};
+
+// =============================================
+// NAVIGATION
+// =============================================
+function goTo(id) {
+  const prev = document.getElementById('screen-' + currentScreen);
+  const next = document.getElementById('screen-' + id);
+  if (!next || currentScreen === id) return;
+
+  prev.classList.remove('active');
+  prev.classList.add('exit');
+  setTimeout(() => prev.classList.remove('exit'), 700);
+
+  next.classList.add('active');
+  currentScreen = id;
+  updateProgress();
+
+  // Trigger screen-specific init
+  if (id === 'activated') {
+    setTimeout(() => goTo('mood'), 2200);
+  }
+  if (id === 'secret') initSecret();
+  if (id === 'final') initFinal();
+  if (id === 'look') {
+    launchConfetti();
+    unlockAchievement('🎯', 'Protocol Complete');
+  }
+}
+
+function updateProgress() {
+  progress = progressMap[currentScreen] || 0;
+  document.getElementById('progress-bar').style.width = progress + '%';
+}
+
+// =============================================
+// ACHIEVEMENTS
+// =============================================
+function unlockAchievement(emoji, text) {
+  if (unlockedAchievements.has(text)) return;
+  unlockedAchievements.add(text);
+
+  const container = document.getElementById('achievements');
+  const toast = document.createElement('div');
+  toast.className = 'achievement-toast';
+  toast.innerHTML = `<span class="trophy">${emoji}</span><span>${text}</span>`;
+  container.appendChild(toast);
+  setTimeout(() => toast.remove(), 3500);
+}
+
+// =============================================
+// INIT SCREEN — Typing Animation
+// =============================================
+function initTyping() {
+  const lines = document.querySelectorAll('#screen-init .line');
+  let totalDelay = 0;
+
+  lines.forEach((line, i) => {
+    const delay = parseInt(line.dataset.delay) || 0;
+    totalDelay = delay;
+    setTimeout(() => {
+      line.classList.add('visible');
+      if (line.dataset.danger) {
+        line.innerHTML = '<span style="color:#ff6b6b;">⚠ BIRTHDAY EMERGENCY DETECTED</span><span class="cursor"></span>';
+      } else if (i < lines.length - 1) {
+        line.innerHTML = line.textContent + ' <span class="cursor"></span>';
+        setTimeout(() => {
+          const cursor = line.querySelector('.cursor');
+          if (cursor) cursor.remove();
+        }, delay > 0 ? 500 : 300);
+      }
+    }, delay);
+  });
+
+  setTimeout(() => {
+    unlockAchievement('🌟', 'First Contact');
+    goTo('emergency');
+  }, totalDelay + 1200);
+}
+
+// =============================================
+// MOOD SELECTOR
+// =============================================
+function selectMood(mood) {
+  unlockAchievement('🧠', 'Mood Assessed');
+  goTo('diagnosis');
+}
+
+// =============================================
+// MISSIONS
+// =============================================
+let currentMission = 0;
+let missionAltShown = false;
+
+function startMissions() {
+  currentMission = 0;
+  missionAltShown = false;
+  goTo('missions');
+  showMission(0);
+}
+
+function showMission(idx) {
+  if (idx >= missions.length) {
+    unlockAchievement('⚡', 'Mission Survivor');
+    goTo('roulette');
+    return;
+  }
+  currentMission = idx;
+  const m = missions[idx];
+  const container = document.getElementById('mission-container');
+
+  let html = `<div class="mission-card">
+    <div class="mission-number">Mission #${m.num}</div>
+    <div class="mission-text">${m.text}</div>`;
+
+  if (m.input) {
+    html += `<input type="text" class="text-input" id="random-word-input" placeholder="Type anything..." autocomplete="off">`;
+    html += `<button class="btn btn-primary btn-small" onclick="submitRandomWord()" style="margin-top:12px;">${m.btn}</button>`;
+  } else {
+    html += `<button class="btn btn-primary btn-small" onclick="nextMission()">${m.btn}</button>`;
+  }
+
+  html += `</div>`;
+  container.innerHTML = html;
+
+  if (m.input) {
+    setTimeout(() => {
+      const inp = document.getElementById('random-word-input');
+      if (inp) {
+        inp.focus();
+        inp.addEventListener('keydown', e => { if (e.key === 'Enter') submitRandomWord(); });
+      }
+    }, 400);
+  }
+}
+
+function nextMission() {
+  const m = missions[currentMission];
+  if (m.alt && !missionAltShown) {
+    missionAltShown = true;
+    const container = document.getElementById('mission-container');
+    container.innerHTML = `<div class="mission-card">
+      <div class="mission-number">Mission #${m.num} — FAILED</div>
+      <div class="mission-text" style="white-space: pre-line;">${m.alt.text}</div>
+      <button class="btn btn-ghost btn-small" onclick="showMission(${currentMission + 1})">${m.alt.btn}</button>
+    </div>`;
+    return;
+  }
+  showMission(currentMission + 1);
+}
+
+function submitRandomWord() {
+  const inp = document.getElementById('random-word-input');
+  if (!inp || !inp.value.trim()) return;
+  const word = inp.value.trim();
+  const container = document.getElementById('mission-container');
+  container.innerHTML = `<div class="mission-card">
+    <div class="mission-number">Mission #004 — COMPLETE</div>
+    <div class="mission-text">
+      "${word}"
+    </div>
+    <p class="subtext" style="margin-bottom: 20px;">
+      Interesting.<br>Absolutely useless information.<br><strong style="color:var(--accent);">10/10.</strong>
+    </p>
+    <button class="btn btn-primary btn-small" onclick="showMission(${currentMission + 1})">Next →</button>
+  </div>`;
+}
+
+// =============================================
+// ROULETTE
+// =============================================
+let usedMemories = [];
+
+function spinRoulette() {
+  spinCount++;
+  const card = document.getElementById('roulette-card');
+  const btn = document.getElementById('spin-btn');
+  const countEl = document.getElementById('spin-count');
+  const skipBtn = document.getElementById('skip-roulette');
+
+  btn.disabled = true;
+  btn.style.opacity = '0.5';
+  card.classList.add('spinning');
+
+  setTimeout(() => {
+    // Pick unused memory
+    if (usedMemories.length >= memories.length) usedMemories = [];
+    let idx;
+    do { idx = Math.floor(Math.random() * memories.length); } while (usedMemories.includes(idx));
+    usedMemories.push(idx);
+
+    const mem = memories[idx];
+    card.innerHTML = `
+      <div class="roulette-tag">${mem.tag}</div>
+      <div class="roulette-memory">${mem.text}</div>
+    `;
+    card.classList.remove('spinning');
+
+    countEl.textContent = `${spinCount} memor${spinCount === 1 ? 'y' : 'ies'} unlocked`;
+    skipBtn.style.display = 'inline-flex';
+
+    btn.disabled = false;
+    btn.style.opacity = '1';
+
+    if (spinCount === 3) unlockAchievement('🎰', 'Memory Hunter');
+    if (spinCount === 5) unlockAchievement('🧠', 'Deep Diver');
+  }, 600);
+}
+
+// =============================================
+// REASONS
+// =============================================
+function initReasons() {
+  showReasons(0, 2);
+}
+
+function showReasons(start, count) {
+  const container = document.getElementById('reasons-container');
+  let html = '';
+  for (let i = start; i < Math.min(start + count, reasons.length); i++) {
+    const r = reasons[i];
+    html += `<div class="reason-item">
+      <div class="reason-num">${String(i + 1).padStart(2, '0')} — ${r.title}</div>
+      <div class="reason-text">${r.text}</div>
+    </div>`;
+  }
+  container.innerHTML = html;
+  reasonsShown = start + count;
+}
+
+function loadMoreReasons() {
+  if (reasonsShown >= reasons.length) return;
+  const container = document.getElementById('reasons-container');
+  const start = reasonsShown;
+  const count = Math.min(2, reasons.length - reasonsShown);
+
+  for (let i = start; i < start + count; i++) {
+    const r = reasons[i];
+    const div = document.createElement('div');
+    div.className = 'reason-item';
+    div.style.opacity = '0';
+    div.style.transform = 'translateY(10px)';
+    div.innerHTML = `
+      <div class="reason-num">${String(i + 1).padStart(2, '0')} — ${r.title}</div>
+      <div class="reason-text">${r.text}</div>
+    `;
+    container.appendChild(div);
+    setTimeout(() => {
+      div.style.transition = 'all 0.5s ease';
+      div.style.opacity = '1';
+      div.style.transform = 'translateY(0)';
+    }, 50 * (i - start));
+  }
+  reasonsShown = start + count;
+
+  if (reasonsShown >= reasons.length) {
+    document.getElementById('more-reasons-btn').style.display = 'none';
+    document.getElementById('done-reasons-btn').style.display = 'inline-flex';
+  }
+}
+
+// Override goTo for reasons
+const _origGoTo = goTo;
+// We handle reasons init in the flow below
+
+// =============================================
+// SECRET
+// =============================================
+function initSecret() {
+  unlockAchievement('🔑', 'Secret Finder');
+  const container = document.getElementById('secret-text');
+  container.innerHTML = '';
+
+  secretLines.forEach((line, i) => {
+    const p = document.createElement('p');
+    p.style.opacity = '0';
+    p.style.transform = 'translateY(8px)';
+    p.style.transition = 'all 0.6s ease';
+    p.innerHTML = line || '&nbsp;';
+    container.appendChild(p);
+    setTimeout(() => {
+      p.style.opacity = '1';
+      p.style.transform = 'translateY(0)';
+    }, 400 + i * 500);
+  });
+}
+
+// =============================================
+// RESPONSE
+// =============================================
+function showResponse(type) {
+  const container = document.getElementById('response-container');
+  let html = '';
+
+  if (type === 'comfort') {
+    html = `<div class="response-card">
+      <p style="font-size: 48px; margin-bottom: 16px;">🫂</p>
+      <div class="response-text">
+        Come here.<br><br>
+        Consider this a completely <strong style="color:var(--accent);">digital hug</strong>.<br><br>
+        Unfortunately, the technology department hasn't invented teleportation yet.<br><br>
+        But if they did, I'd already be there.
+      </div>
+    </div>
+    <button class="btn btn-primary" onclick="goTo('final')">Continue →</button>`;
+  } else if (type === 'distract') {
+    const num = Math.floor(Math.random() * 10) + 1;
+    html = `<div class="response-card">
+      <p style="font-size: 48px; margin-bottom: 16px;">🎲</p>
+      <div class="response-text">
+        Random number generated: <strong style="color:var(--accent); font-size: 32px;">${num}</strong><br><br>
+        Congratulations.<br><br>
+        You have unlocked <strong style="color:var(--accent);">${num} minutes</strong> of me bothering you.<br><br>
+        <span style="color: var(--text-muted); font-size: 13px;">(Starting now. You've been warned.)</span>
+      </div>
+    </div>
+    <button class="btn btn-primary" onclick="goTo('final')">Continue →</button>`;
+  } else if (type === 'company') {
+    html = `<div class="response-card">
+      <p style="font-size: 48px; margin-bottom: 16px;">📡</p>
+      <div class="response-text" style="margin-bottom: 24px;">
+        <span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--accent2); letter-spacing: 0.1em;">PROTOCOL CHANGED</span><br><br>
+        Website entertainment is no longer sufficient.<br><br>
+        <strong style="color:var(--accent);">Human interaction required.</strong>
+      </div>
+      <a href="tel:" class="btn btn-primary btn-full" style="text-decoration:none; font-size: 16px; padding: 18px 32px;">
+        📞 CALL ME
+      </a>
+    </div>
+    <button class="btn btn-ghost btn-small" onclick="goTo('final')" style="margin-top: 8px;">
+      Or continue to the end →
+    </button>`;
+  }
+
+  container.innerHTML = html;
+  goTo('response');
+}
+
+// =============================================
+// FINAL
+// =============================================
+function initFinal() {
+  const container = document.getElementById('final-message');
+  container.innerHTML = '';
+  finalLines.forEach((line, i) => {
+    const p = document.createElement('p');
+    p.style.opacity = '0';
+    p.style.transform = 'translateY(6px)';
+    p.style.transition = 'all 0.5s ease';
+    p.innerHTML = line || '&nbsp;';
+    container.appendChild(p);
+    setTimeout(() => {
+      p.style.opacity = '1';
+      p.style.transform = 'translateY(0)';
+    }, 300 + i * 350);
+  });
+}
+
+// =============================================
+// PARTICLES
+// =============================================
+function initParticles() {
+  const canvas = document.getElementById('particles');
+  const ctx = canvas.getContext('2d');
+  let w, h, particles = [];
+
+  function resize() {
+    w = canvas.width = window.innerWidth;
+    h = canvas.height = window.innerHeight;
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  class Particle {
+    constructor() { this.reset(); }
+    reset() {
+      this.x = Math.random() * w;
+      this.y = h + Math.random() * 100;
+      this.size = Math.random() * 2 + 0.5;
+      this.speedY = -(Math.random() * 0.3 + 0.1);
+      this.speedX = (Math.random() - 0.5) * 0.2;
+      this.opacity = Math.random() * 0.4 + 0.1;
+      this.color = Math.random() > 0.5 ? '255,107,157' : '168,85,247';
+    }
+    update() {
+      this.y += this.speedY;
+      this.x += this.speedX;
+      if (this.y < -10) this.reset();
+    }
+    draw() {
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(${this.color},${this.opacity})`;
+      ctx.fill();
+    }
+  }
+
+  for (let i = 0; i < 60; i++) {
+    const p = new Particle();
+    p.y = Math.random() * h;
+    particles.push(p);
+  }
+
+  function animate() {
+    ctx.clearRect(0, 0, w, h);
+    particles.forEach(p => { p.update(); p.draw(); });
+    requestAnimationFrame(animate);
+  }
+  animate();
+}
+
+// =============================================
+// CURSOR GLOW
+// =============================================
+function initCursorGlow() {
+  const glow = document.getElementById('cursor-glow');
+  document.addEventListener('mousemove', e => {
+    glow.style.left = e.clientX + 'px';
+    glow.style.top = e.clientY + 'px';
+  });
+}
+
+// =============================================
+// CONFETTI
+// =============================================
+function launchConfetti() {
+  const canvas = document.getElementById('confetti');
+  const ctx = canvas.getContext('2d');
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+
+  const colors = ['#ff6b9d', '#a855f7', '#f472b6', '#fbbf24', '#34d399', '#60a5fa', '#fb923c'];
+  const pieces = [];
+
+  for (let i = 0; i < 150; i++) {
+    pieces.push({
+      x: Math.random() * canvas.width,
+      y: Math.random() * canvas.height - canvas.height,
+      w: Math.random() * 8 + 4,
+      h: Math.random() * 6 + 3,
+      color: colors[Math.floor(Math.random() * colors.length)],
+      speedY: Math.random() * 3 + 2,
+      speedX: (Math.random() - 0.5) * 2,
+      rotation: Math.random() * 360,
+      rotSpeed: (Math.random() - 0.5) * 10,
+      opacity: 1
+    });
+  }
+
+  let frame = 0;
+  function animate() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    let alive = false;
+    pieces.forEach(p => {
+      if (p.opacity <= 0) return;
+      alive = true;
+      p.y += p.speedY;
+      p.x += p.speedX;
+      p.rotation += p.rotSpeed;
+      if (p.y > canvas.height + 20) p.opacity -= 0.02;
+
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rotation * Math.PI / 180);
+      ctx.globalAlpha = Math.max(0, p.opacity);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      ctx.restore();
+    });
+    frame++;
+    if (alive && frame < 300) requestAnimationFrame(animate);
+    else ctx.clearRect(0, 0, canvas.width, canvas.height);
+  }
+  animate();
+}
+
+// =============================================
+// ENHANCED NAVIGATION WITH HOOKS
+// =============================================
+const screenHooks = {
+  missions: () => { startMissions(); return false; },
+  roulette: () => { return true; },
+  reasons: () => { initReasons(); return true; }
+};
+
+const originalGoTo = goTo;
+// We already handle missions via startMissions(), so let's patch goTo for reasons
+(function() {
+  const _goTo = goTo;
+  window.goTo = function(id) {
+    if (id === 'reasons') initReasons();
+    _goTo(id);
+  };
+})();
+
+// =============================================
+// HAPPINESS COUNTER ANIMATION
+// =============================================
+function animateHappiness() {
+  const el = document.getElementById('happiness-num');
+  if (!el) return;
+  let val = 0;
+  const target = 23;
+  const interval = setInterval(() => {
+    val += 1;
+    el.textContent = val + '%';
+    if (val >= target) clearInterval(interval);
+  }, 40);
+}
+
+// Watch for emergency screen
+const observer = new MutationObserver(() => {
+  const screen = document.getElementById('screen-emergency');
+  if (screen && screen.classList.contains('active')) {
+    animateHappiness();
+    unlockAchievement('🚨', 'Protocol Activated');
+  }
+});
+observer.observe(document.getElementById('screen-emergency'), { attributes: true, attributeFilter: ['class'] });
+
+// =============================================
+// INIT
+// =============================================
+window.addEventListener('DOMContentLoaded', () => {
+  initParticles();
+  initCursorGlow();
+  initTyping();
+});
+</script>
+</body>
+</html>
